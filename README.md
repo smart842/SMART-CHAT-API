@@ -14,12 +14,12 @@ Your own API backend and owner-managed API-key system. This version does **not**
 
 The API backend and key manager can run independently. **AI replies will return HTTP 503 until you connect compute that runs your own model.** A Railway API service by itself does not include a ChatGPT-class model, and this project intentionally does not fall back to another company's AI API.
 
-For persistence, attach a Railway Volume mounted at `/data`. Without a volume, SQLite data may be lost when the container is replaced.
+For a zero-cost first test, use `/tmp/smart_chat.db`; this is temporary storage and keys may be lost when Railway replaces the container. For durable storage later, attach a Railway Volume mounted at `/data` and set `DATABASE_PATH=/data/smart_chat.db` (check Railway storage pricing first).
 
 ## Railway Variables
 
 - `SMART_ADMIN_TOKEN`: long private random token used only by the owner
-- `DATABASE_PATH`: set to `/data/smart_chat.db`
+- `DATABASE_PATH`: use `/tmp/smart_chat.db` for a zero-cost temporary test; use `/data/smart_chat.db` only after attaching a persistent volume
 - `LOCAL_MODEL_URL`: leave empty until your own model server is available
 - `LOCAL_MODEL_NAME`: optional model label (default `smart-local`)
 - `MODEL_TIMEOUT_SECONDS`: optional (default `90`)
