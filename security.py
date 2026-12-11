@@ -4,7 +4,7 @@ import secrets
 import sqlite3
 from pathlib import Path
 
-DB_PATH = os.getenv("DATABASE_PATH", "/data/smart_chat.db")
+DB_PATH = os.getenv("DATABASE_PATH", "/tmp/smart_chat.db")
 
 def _connect():
     path = Path(DB_PATH)
