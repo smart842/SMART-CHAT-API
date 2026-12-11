@@ -1,77 +1,76 @@
-# SMART CHAT API
+# SMART-CHAT-API
 
-Your own REST API powered by Google Gemini, built with FastAPI.
+Your own API backend and owner-managed API-key system. This version does **not** call Gemini, Groq, OpenAI, or any other hosted AI provider.
 
-## Features
-- Gemini chat responses
-- Optional image understanding using base64 images
-- Bearer API-key authentication; supports multiple comma-separated keys
-- Health endpoint and interactive Swagger docs
-- No API keys or prompt contents written to application logs
+## Included
 
-## Railway environment variables
+- FastAPI backend: `/`, `/health`, `/docs`, and `/chat`
+- Owner-only API-key creation, listing, and deletion
+- API keys are stored as SHA-256 hashes; the raw key is shown only once
+- SQLite database for key storage
+- Adapter for a self-hosted model server exposing an OpenAI-compatible `/chat/completions` endpoint
 
-Set these in Railway → service → Variables:
+## Honest current status
 
-| Variable | Required | Description |
-| --- | --- | --- |
-| GEMINI_API_KEY | Yes | Key from Google AI Studio |
-| API_KEYS | Yes | Your private client key(s), comma-separated |
-| GEMINI_MODEL | No | Defaults to gemini-2.5-flash |
+The API backend and key manager can run independently. **AI replies will return HTTP 503 until you connect compute that runs your own model.** A Railway API service by itself does not include a ChatGPT-class model, and this project intentionally does not fall back to another company's AI API.
 
-Never commit real keys to GitHub.
+For persistence, attach a Railway Volume mounted at `/data`. Without a volume, SQLite data may be lost when the container is replaced.
 
-## Deploy
-1. Deploy this repository on Railway.
-2. Add GEMINI_API_KEY and API_KEYS as service variables.
-3. Open your Railway domain at /docs.
+## Railway Variables
 
-## Endpoints
-- GET / — API information
-- GET /health — configuration status
-- POST /chat — AI response (requires Bearer API key)
-- GET /docs — interactive API docs
+- `SMART_ADMIN_TOKEN`: long private random token used only by the owner
+- `DATABASE_PATH`: set to `/data/smart_chat.db`
+- `LOCAL_MODEL_URL`: leave empty until your own model server is available
+- `LOCAL_MODEL_NAME`: optional model label (default `smart-local`)
+- `MODEL_TIMEOUT_SECONDS`: optional (default `90`)
+- `CORS_ORIGINS`: optional comma-separated allowed origins (default `*`)
+
+Never put real secrets in GitHub.
+
+## Create your own API key
+
+```bash
+curl -X POST https://YOUR-RAILWAY-DOMAIN/admin/keys \
+  -H "X-Admin-Token: YOUR_SMART_ADMIN_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"label":"my-bot"}'
+```
+
+Save the returned `smart_...` key immediately. It cannot be displayed again.
+
+List keys (only safe prefixes are shown):
+
+```bash
+curl https://YOUR-RAILWAY-DOMAIN/admin/keys \
+  -H "X-Admin-Token: YOUR_SMART_ADMIN_TOKEN"
+```
+
+Delete a key:
+
+```bash
+curl -X DELETE https://YOUR-RAILWAY-DOMAIN/admin/keys/1 \
+  -H "X-Admin-Token: YOUR_SMART_ADMIN_TOKEN"
+```
 
 ## Chat request
 
+After you connect your own model server:
+
 ```bash
-curl -X POST "https://YOUR-DOMAIN/chat" \
-  -H "Authorization: Bearer YOUR_API_KEY" \
+curl -X POST https://YOUR-RAILWAY-DOMAIN/chat \
+  -H "Authorization: Bearer YOUR_SMART_API_KEY" \
   -H "Content-Type: application/json" \
-  -d '{"message":"Hello, introduce yourself"}'
+  -d '{"messages":[{"role":"user","content":"Namaste SMART AI"}]}'
 ```
 
-## Conversation history
+The model server must expose `POST /chat/completions` and return `choices[0].message.content`.
 
-Send prior turns in the messages array:
+## Endpoints
 
-```json
-{
-  "messages": [
-    {"role": "user", "content": "My name is Alex."},
-    {"role": "assistant", "content": "Nice to meet you, Alex."},
-    {"role": "user", "content": "What is my name?"}
-  ]
-}
-```
-
-## Image understanding
-
-```json
-{
-  "message": "Describe this image.",
-  "image_base64": "BASE64_ENCODED_IMAGE",
-  "image_mime_type": "image/jpeg"
-}
-```
-
-Use JPEG, PNG, or WEBP. Model support may vary.
-
-## Local run
-
-```bash
-python -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-uvicorn main:app --reload
-```
+- `GET /`
+- `GET /health`
+- `GET /docs`
+- `POST /admin/keys` (owner token)
+- `GET /admin/keys` (owner token)
+- `DELETE /admin/keys/{key_id}` (owner token)
+- `POST /chat` (SMART API key)
